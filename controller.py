@@ -83,7 +83,6 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 				del possibility_urls[httpurl]
 			else:
 				possibility_info[httpurl] = possibility
-		possibility = checksite_possibility(httpurl)
 
 	siteurl_possibility = checksite_possibility(siteurl)
 	if siteurl_possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断

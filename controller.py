@@ -17,8 +17,8 @@ sys.setdefaultencoding('utf-8')
 
 def start_wyspider(siteurl): # 启动爬虫和fuzz类
 	# 目标赋值
-	if not siteurl.startswith('http://'):
-		siteurl = 'http://%s' % siteurl
+	if "://" not in siteurl:
+		siteurl = "http://" + siteurl
 	siteurl = siteurl.rstrip('/')
 	basedomain = get_basedomain(siteurl)
 
@@ -75,11 +75,14 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 
 	possibility_info = {} # 服务端容错处理机制信息
 	for httpurl in possibility_urls.keys(): # 清空无法做出正常判断的服务器
-		possibility = checksite_possibility(httpurl)
-		if not possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
+		if not checksite_exist(httpurl):# 删除无法访问的服务器
 			del possibility_urls[httpurl]
 		else:
-			possibility_info[httpurl] = possibility
+			possibility = checksite_possibility(httpurl)
+			if not possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
+				del possibility_urls[httpurl]
+			else:
+				possibility_info[httpurl] = possibility
 
 	siteurl_possibility = checksite_possibility(siteurl)
 	if siteurl_possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
@@ -124,11 +127,14 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 			possibility_files[httpurl].append(fuzzfile)
 
 	for http_fileurl in possibility_files.keys(): # 清空无法做出正常判断的服务器
-		possibility = checksite_possibility(http_fileurl)
-		if not possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
+		if not checksite_exist(http_fileurl):# 删除无法访问的服务器
 			del possibility_files[http_fileurl]
 		else:
-			possibility_info[http_fileurl] = possibility
+			possibility = checksite_possibility(http_fileurl)
+			if not possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
+				del possibility_files[http_fileurl]
+			else:
+				possibility_info[http_fileurl] = possibility
 
 	for http_fileurl in possibility_files.keys():
 		request_files = list(set(possibility_files[http_fileurl]))

@@ -30,6 +30,10 @@ def get_baseurl(link):
 		baseurl = '%s%s' % (split_url[0], netloc)
 		return baseurl
 
+def checksite_exist(siteurl):
+	httpres = http_request_get(siteurl.rstrip('/'))
+	return httpres
+
 def http_request_get(url, body_content_workflow=False,allow_redirects=False):
 	try:
 		result = requests.get(url, 

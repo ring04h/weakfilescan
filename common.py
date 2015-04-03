@@ -30,14 +30,17 @@ def get_baseurl(link):
 		baseurl = '%s%s' % (split_url[0], netloc)
 		return baseurl
 
-def http_request_get(url, body_content_workflow=False):
-	result = requests.get(url, 
-		stream=body_content_workflow, 
-		headers=headers, 
-		timeout=timeout, 
-		proxies=proxies,
-		allow_redirects=allow_redirects)
-	return result
+def http_request_get(url, body_content_workflow=False,allow_redirects=False):
+	try:
+		result = requests.get(url, 
+			stream=body_content_workflow, 
+			headers=headers, 
+			timeout=timeout, 
+			proxies=proxies,
+			allow_redirects=allow_redirects)
+		return result
+	except Exception,e:
+		return None
 
 def http_request_post(url, payload, body_content_workflow=False):
 	"""
@@ -62,7 +65,7 @@ def checksite_possibility(siteurl): # 检查可能性
 
     req_result = {}
     for tempurl in temp_weburls:
-        httpres = http_request_get(siteurl.rstrip('/')+tempurl)
+        httpres = http_request_get(siteurl.rstrip('/')+tempurl,allow_redirects=False)
         is_redirect = True if len(httpres.history) > 0 else False
         req_result[tempurl] = {
             'status_code' : httpres.status_code,

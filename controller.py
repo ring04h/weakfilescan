@@ -18,7 +18,7 @@ sys.setdefaultencoding('utf-8')
 def start_wyspider(siteurl): # 启动爬虫和fuzz类
 	# 目标赋值
 	if "://" not in siteurl:
-		siteurl = "http://" + siteurl
+		siteurl = 'http://%s' % siteurl.rstrip('/')
 	siteurl = siteurl.rstrip('/')
 	basedomain = get_basedomain(siteurl)
 
@@ -71,32 +71,33 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 			httpurl = urlparse.urlparse(webdir).scheme+'://'+urlparse.urlparse(webdir).netloc
 			if not possibility_urls.has_key(httpurl):
 				possibility_urls[httpurl] = []
-			possibility_urls[httpurl].append(webdir)
+			possibility_urls[httpurl].append(webdir.rstrip('/')+'/')
 
 	possibility_info = {} # 服务端容错处理机制信息
 	for httpurl in possibility_urls.keys(): # 清空无法做出正常判断的服务器
-		if not checksite_exist(httpurl):# 删除无法访问的服务器
+		if not checksite_isalive(httpurl): # 纯http请求，返回资源为None，代表出错
 			del possibility_urls[httpurl]
 		else:
 			possibility = checksite_possibility(httpurl)
 			if not possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
-				del possibility_urls[httpurl]
+			    del possibility_urls[httpurl]
 			else:
 				possibility_info[httpurl] = possibility
 
-	siteurl_possibility = checksite_possibility(siteurl)
-	if siteurl_possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
-		# 根目录 fuzz 对象列表生成
-		possibility_info[siteurl] = siteurl_possibility
-		for root_fuzz_dir in fuzz_webdirs:
-			url = siteurl.rstrip('/')+root_fuzz_dir
-			if not fuzzdir_request_set.has_key(siteurl):
-				fuzzdir_request_set[siteurl] = []
-			fuzzdir_request_set[siteurl].append(url)
-		rootdir = siteurl.rstrip('/') # 压入网站根目录
-		fuzzdir_request_set[siteurl].append(rootdir) # 压入根目录其因变量文件
-		urlgenerator_obj = UrlGenerator(rootdir, fuzz_bak, fuzz_tmp, extion=default_extion)
-		possibility_files[siteurl].extend(urlgenerator_obj.generator())
+	if checksite_isalive(siteurl): # 根服务器是存活的
+		siteurl_possibility = checksite_possibility(siteurl)
+		if siteurl_possibility['considered']: # 服务端配置了容错处理，fuzz规则无法判断
+			# 根目录 fuzz 对象列表生成
+			possibility_info[siteurl] = siteurl_possibility
+			for root_fuzz_dir in fuzz_webdirs:
+				url = siteurl.rstrip('/')+root_fuzz_dir
+				if not fuzzdir_request_set.has_key(siteurl):
+					fuzzdir_request_set[siteurl] = []
+				fuzzdir_request_set[siteurl].append(url)
+			rootdir = siteurl.rstrip('/') # 压入网站根目录
+			fuzzdir_request_set[siteurl].append(rootdir) # 压入根目录其因变量文件
+			urlgenerator_obj = UrlGenerator(rootdir, fuzz_bak, fuzz_tmp, extion=default_extion)
+			possibility_files[siteurl].extend(urlgenerator_obj.generator())
 
 	for http_siteurl in fuzzdir_request_set.keys():
 		# 生成向HttpFuzzEnginer传递的目录URL列表
@@ -105,7 +106,8 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 		httpfuzz_result = FuzzEnginer(request_webdirs, refer_to_val=refer_to_val).start()
 		for status_code in httpfuzz_result: # 分析多线程fuzz的结果
 			for url in httpfuzz_result[status_code].keys():
-				possibility_urls[http_siteurl].append(url)
+				possibility_urls[http_siteurl].append(url.rstrip('/')+'/')
+		possibility_urls[http_siteurl] =  list(set(possibility_urls[http_siteurl]))
 
 	existing_files = {} # 存在的文件列表
 	for httpsite in possibility_urls.keys(): # 处理文件字典，将文件与目录拼接
@@ -127,7 +129,7 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 			possibility_files[httpurl].append(fuzzfile)
 
 	for http_fileurl in possibility_files.keys(): # 清空无法做出正常判断的服务器
-		if not checksite_exist(http_fileurl):# 删除无法访问的服务器
+		if not checksite_isalive(http_fileurl): # 纯http请求，返回资源为None，代表出错
 			del possibility_files[http_fileurl]
 		else:
 			possibility = checksite_possibility(http_fileurl)
@@ -149,6 +151,14 @@ def start_wyspider(siteurl): # 启动爬虫和fuzz类
 	print '-' * 50
 	print '* scan complete...'
 	print '-' * 50
+
+	# 误报结果统计清洗
+	for httpsite in existing_files.keys():
+		if len(existing_files[httpsite]) > resulst_cnt_val:
+			existing_files[httpsite] = ['misdescription cleaned']
+	for httpsite in possibility_urls.keys():
+		if len(possibility_urls[httpsite]) > resulst_cnt_val:
+			possibility_urls[httpsite] = ['misdescription cleaned']
 
 	return {'dirs':possibility_urls,'files':existing_files}
 

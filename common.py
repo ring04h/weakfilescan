@@ -9,6 +9,7 @@ import threading
 from bs4 import BeautifulSoup
 from libs.tldextract import extract, TLDExtract
 import libs.requests as requests
+import libs.requests as __requests__
 from libs.FuzzUrlGenerator import UrlGenerator
 from libs.UrlSplitParser import UrlSplitParser
 
@@ -17,9 +18,12 @@ if allow_http_session:
 
 def get_basedomain(url):
 	try:
-		# return urlparse.urlparse(url).netloc
-		return extract(url).registered_domain
-		# return extract(url).domain # 更加有关联性的处理方法
+		if basedomain == 1:
+			return urlparse.urlparse(url).netloc
+		elif basedomain == 2:
+			return extract(url).registered_domain
+		elif basedomain == 3:
+			return extract(url).domain # 更加有关联性的处理方法
 	except Exception, e:
 		pass
 
@@ -30,11 +34,7 @@ def get_baseurl(link):
 		baseurl = '%s%s' % (split_url[0], netloc)
 		return baseurl
 
-def checksite_exist(siteurl):
-	httpres = http_request_get(siteurl.rstrip('/'))
-	return httpres
-
-def http_request_get(url, body_content_workflow=False,allow_redirects=False):
+def http_request_get(url, body_content_workflow=False, allow_redirects=allow_redirects):
 	try:
 		result = requests.get(url, 
 			stream=body_content_workflow, 
@@ -43,21 +43,33 @@ def http_request_get(url, body_content_workflow=False,allow_redirects=False):
 			proxies=proxies,
 			allow_redirects=allow_redirects)
 		return result
-	except Exception,e:
-		return None
+	except Exception, e:
+		# 返回空的requests结果对象
+		return __requests__.models.Response()
 
-def http_request_post(url, payload, body_content_workflow=False):
+def http_request_post(url, payload, body_content_workflow=False, allow_redirects=allow_redirects):
 	"""
 		payload = {'key1': 'value1', 'key2': 'value2'}
 	"""
-	result = requests.post(url, 
-		data=payload, 
-		headers=headers, 
-		stream=body_content_workflow, 
-		timeout=timeout, 
-		proxies=proxies,
-		allow_redirects=allow_redirects)
-	return result
+	try:
+		result = requests.post(url, 
+			data=payload, 
+			headers=headers, 
+			stream=body_content_workflow, 
+			timeout=timeout, 
+			proxies=proxies,
+			allow_redirects=allow_redirects)
+		return result
+	except Exception, e:
+		# 返回空的requests结果对象
+		return __requests__.models.Response()
+
+def checksite_isalive(siteurl):
+	result = http_request_get(siteurl, allow_redirects=False)
+	if result.status_code: # 存在状态码
+		return True
+	else:
+		return False
 
 def checksite_possibility(siteurl): # 检查可能性
     temp_weburls = [
@@ -69,7 +81,7 @@ def checksite_possibility(siteurl): # 检查可能性
 
     req_result = {}
     for tempurl in temp_weburls:
-        httpres = http_request_get(siteurl.rstrip('/')+tempurl,allow_redirects=False)
+        httpres = http_request_get(siteurl.rstrip('/')+tempurl)
         is_redirect = True if len(httpres.history) > 0 else False
         req_result[tempurl] = {
             'status_code' : httpres.status_code,

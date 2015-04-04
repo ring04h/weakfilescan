@@ -4,10 +4,6 @@
 import sys
 import random
 
-# -------------------------------------------------
-# 最好完成一个正则解析解, 用正则来生成字典
-# -------------------------------------------------
-
 # 字典来自文件列表
 directory_dict = './dict/directory.lst'
 directory_common_dict = './dict/directory_common.lst'
@@ -15,22 +11,31 @@ filename_dict = './dict/filename.lst'
 package_ext_dict = './dict/package_ext.lst'
 tempfile_ext_dict = './dict/tmpfile_ext.lst'
 
-# extion = './dict/filename.lst'
-# 判断文件或目录存在的状态吗
+# 扫描域名策略
+# 1 = 和域名全称相关的: 包含 job.wooyun.org
+# 2 = 和主域名相关的: 包含 wooyun.org
+# 3 = 和域名的名字有关的: 包含 wooyun
+basedomain = 2
+
+# 判断文件或目录存在的状态码，多个以逗号隔开
+# exclude_status = [200,403]
 exclude_status = [200,403]
 
 # 默认扩展名
 default_extion = sys.argv[2] if len(sys.argv) == 3 else 'php'
 
-# 判断文件是否存在正则
-page_not_found_reg = r'404|(n|N)ot\ (f|F)ound|不存在|未找到|Error'
+# 判断文件是否存在正则，如果页面存在如下定义的内容，将url从结果中剔除
+page_not_found_reg = r'404|[nN]ot [fF]ound|不存在|未找到|Error|非法字符|非法请求|网站防火墙|不合法的参数'
+
+# 检测返回的结果集条数限制，超过多少条判定为误报
+resulst_cnt_val = 30
 
 # 数据库文件
 sqlfile = ['data','install','web','user', 'members']
 sqlfile_ext = ['.sql','.bak','.sql.tar.gz','.sql.zip','.sql.rar']
 
 # 线程数
-threads_count = 10
+threads_count = 32
 
 # -------------------------------------------------
 # requests 配置项
